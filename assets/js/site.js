@@ -3,8 +3,10 @@
   'use strict';
 
   // ---- Settings -----------------------------------------------------------
-  // Where contact and fellowship forms are sent (FormSubmit, no account needed).
-  var FORM_ENDPOINT = 'https://formsubmit.co/ajax/ali@re-coded.com';
+  // Where contact and notify forms are sent: Web3Forms, which emails ali@re-coded.com.
+  // The access key is public by design (it only lets forms send to that inbox).
+  var FORM_ENDPOINT = 'https://api.web3forms.com/submit';
+  var WEB3FORMS_KEY = '5db9dbc9-3f46-4672-b902-e8cadcffcc02';
   // Turn on only when the site uses analytics or marketing cookies.
   var COOKIE_BANNER = false;
 
@@ -121,7 +123,7 @@
   // ---- Forms (Contact, Fellowship) -------------------------------------------
   function wireForm(form, onDone) {
     var honey = document.createElement('input');
-    honey.type = 'text'; honey.name = '_honey'; honey.tabIndex = -1; honey.autocomplete = 'off';
+    honey.type = 'checkbox'; honey.name = 'botcheck'; honey.tabIndex = -1; honey.autocomplete = 'off';
     honey.setAttribute('aria-hidden', 'true'); honey.style.display = 'none';
     form.appendChild(honey);
     form.addEventListener('submit', function (e) {
@@ -130,11 +132,15 @@
       var err = $('.rc-form-error', form);
       if (err) err.remove();
       if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.innerHTML; btn.textContent = 'Sending…'; }
-      // FormSubmit's documented AJAX format: a JSON body
+      // Web3Forms' documented format: a JSON body with the access key
       var data = {};
       new FormData(form).forEach(function (v, k) { data[k] = v; });
+      if (data._subject) { data.subject = data._subject; delete data._subject; }
+      delete data._captcha; delete data._template; delete data._next;
+      data.access_key = WEB3FORMS_KEY;
+      data.from_name = 'Re:Coded website';
       fetch(FORM_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || String(j.success) === 'false') throw new Error(j.message || ('HTTP ' + r.status)); }); })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false || String(j.success) === 'false') throw new Error(j.message || ('HTTP ' + r.status)); }); })
         .then(function () { form.reset(); onDone(); })
         .catch(function (e) {
           if (window.console) console.error('Form not sent:', e && e.message);
